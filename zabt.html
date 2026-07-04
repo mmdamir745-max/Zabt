@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>ضبط با کد ملی</title>
+    
+    <!-- تگ‌های ضروری برای تبدیل شدن به Web App در iOS -->
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="ضبط صدا">
+    <meta name="theme-color" content="#f0f2f5">
+    
+    <!-- فونت وزیرمتن -->
+    <link href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css" rel="stylesheet" type="text/css" />
+    
+    <style>
+        * {
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+        body {
+            font-family: 'Vazirmatn', Tahoma, sans-serif;
+            max-width: 600px;
+            margin: 0 auto;
+            padding: 20px;
+            background: #f0f2f5;
+            color: #2c3e50;
+        }
+        h1 { 
+            color: #2c3e50; 
+            text-align: center; 
+            font-size: 22px;
+            margin-bottom: 25px;
+        }
+        .container {
+            display: flex;
+            flex-direction: column;
+            gap: 18px;
+        }
+        .input-group {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+            background: white;
+            padding: 15px;
+            border-radius: 12px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+        }
+        .input-group label {
+            font-weight: bold;
+            white-space: nowrap;
+        }
+        .input-group input {
+            flex: 1;
+            padding: 12px;
+            border: 1px solid #ccc;
+            border-radius: 8px;
+            font-family: 'Vazirmatn', Tahoma;
+            font-size: 16px; /* جلوگیری از زوم خودکار در iOS */
+            text-align: center;
+            direction: ltr;
+            -webkit-appearance: none;
+            outline: none;
+        }
+        .input-group input:focus {
+            border-color: #2980b9;
+            box-shadow: 0 0 0 3px rgba(41, 128, 185, 0.2);
+        }
+        .btn-group {
+            display: flex;
+            gap: 12px;
+        }
+        button {
+            flex: 1;
+            padding: 14px 20px;
+            font-size: 17px;
+            font-family: 'Vazirmatn', Tahoma;
+            border: none;
+            border-radius: 10px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: opacity 0.2s;
+            touch-action: manipulation; /* حذف تاخیر 300ms در لمس موبایل */
+            -webkit-appearance: none;
+        }
+        #startBtn { background: #27ae60; color: white; }
+        #startBtn:hover:not(:disabled) { background: #1e8449; }
+        #stopBtn { background: #e74c3c; color: white; }
+        #stopBtn:hover:not(:disabled) { background: #c0392b; }
+        button:disabled {
+            opacity: 0.4;
+            cursor: not-allowed;
+            background: #95a5a6 !important;
+        }
+        #downloadBtn {
+            background: #2980b9;
+            color: white;
+            width: 100%;
+        }
+        #downloadBtn:hover:not(:disabled) { background: #1f618d; }
+        
+        .output-box {
+            background: white;
+            padding: 18px;
+            border-radius: 12px;
+            border: 1px solid #ddd;
+            min-height: 150px;
+            font-size: 15px;
+            line-height: 2;
+            white-space: pre-wrap;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+        }
+        .status {
+            color: #555;
+            font-size: 14px;
+            padding: 10px;
+            background: #fff;
+            border-radius: 8px;
+            border: 1px solid #eee;
+            text-align: center;
+        }
+        .hint {
+            background: #e8f8f5;
+            padding: 12px;
+            border-radius: 8px;
+            border-right: 4px solid #1abc9c;
+            font-size: 13px;
+            line-height: 1.8;
+        }
+        .error { color: #e74c3c; font-weight: bold; }
+    </style>
+</head>
+<body>
+    <h1>🎙️ وب‌اپ ضبط گفتار</h1>
+    <div class="container">
+        
+        <!-- فیلد کد ملی به بالا منتقل شد -->
+        <div class="input-group">
+            <label for="nationalCode">کد ملی:</label>
+            <input type="text" id="nationalCode" placeholder="۱۰ رقم عددی" maxlength="10" inputmode="numeric" autocomplete="off">
+        </div>
+
+        <div class="btn-group">
+            <button id="startBtn" disabled>▶ شروع ضبط</button>
+            <button id="stopBtn" disabled>⏹ توقف</button>
+        </div>
+
+        <div class="status" id="status">وضعیت: لطفاً کد ملی معتبر وارد کنید</div>
+
+        <div class="output-box" id="output">متن تبدیل شده به نوشتار اینجا نمایش داده می‌شود...</div>
+
+        <button id="downloadBtn" disabled>⬇ دانلود مجدد فایل متنی</button>
+
+        <div class="hint">
+            ✅ کد ملی باید <strong>۱۰ رقم</strong> و طبق الگوریتم ملی معتبر باشد.<br>
+            ✅ برای نصب روی موبایل (آیفون/اندروید): دکمه Share مرورگر را بزنید و <strong>"Add to Home Screen"</strong> را انتخاب کنید.
+        </div>
+    </div>
+
+    <script>
+        (function() {
+            const startBtn = document.getElementById('startBtn');
+            const stopBtn = document.getElementById('stopBtn');
+            const downloadBtn = document.getElementById('downloadBtn');
+            const outputDiv = document.getElementById('output');
+            const statusSpan = document.getElementById('status');
+            const nationalCodeInput = document.getElementById('nationalCode');
+
+            let recognition = null;
+            let isRecording = false;
+            let finalTranscript = '';
+            let savedNationalCode = '';
+            let userStoppedManually = false; // برای جلوگیری از دانلود اشتباه در iOS
+
+            // بررسی پشتیبانی مرورگر
+            const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+            if (!SpeechRecognition) {
+                statusSpan.innerHTML = '❌ مرورگر شما از تبدیل صوت به متن پشتیبانی نمی‌کند.<br>لطفاً از Safari (iOS) یا Chrome (Android/Windows) استفاده کنید.';
+                startBtn.disabled = true;
+                nationalCodeInput.disabled = true;
+                return;
+            }
+
+            // تنظیمات موتور تبدیل صوت به متن
+            recognition = new SpeechRecognition();
+            recognition.lang = 'fa-IR';
+            recognition.continuous = true;
+            recognition.interimResults = false;
+            recognition.maxAlternatives = 1;
+
+            // --- الگوریتم دقیق اعتبارسنجی کد ملی ایران ---
+            function isNationalCodeValid(code) {
+                if (!/^\d{10}$/.test(code)) return false;
+                // رد کردن کدهای تکراری (مثل 1111111111)
+                if (/^(\d)\1{9}$/.test(code)) return false;
+                
+                let sum = 0;
+                for (let i = 0; i < 9; i++) {
+                    sum += parseInt(code.charAt(i)) * (10 - i);
+                }
+                let remainder = sum % 11;
+                let checkDigit = (remainder < 2) ? remainder : 11 - remainder;
+                return parseInt(code.charAt(9)) === checkDigit;
+            }
+
+            // تابع دانلود فایل
+            function performDownload() {
+                if (!savedNationalCode || !finalTranscript.trim()) {
+                    statusSpan.textContent = '⚠ خطا در آماده‌سازی فایل.';
+                    return false;
+                }
+
+                const content = `کد ملی: ${savedNationalCode}\nتاریخ و زمان: ${new Date().toLocaleString('fa-IR')}\n\n--- متن گفتار ---\n${finalTranscript}`;
+                const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
+                const url = URL.createObjectURL(blob);
+
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `voice_${savedNationalCode}.txt`; // نام فایل انگلیسی برای سازگاری بهتر در موبایل
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                URL.revokeObjectURL(url);
+
+                statusSpan.textContent = '✅ فایل با موفقیت دانلود شد.';
+                return true;
+            }
+
+            // بروزرسانی دکمه شروع
+            function updateStartButton() {
+                const code = nationalCodeInput.value.trim();
+                if (isNationalCodeValid(code)) {
+                    startBtn.disabled = false;
+                    if(!isRecording) statusSpan.textContent = '✅ کد ملی تایید شد. آماده ضبط.';
+                } else {
+                    startBtn.disabled = true;
+                    if(code.length === 10 && !isRecording) statusSpan.textContent = '❌ کد ملی وارد شده معتبر نیست.';
+                    else if(!isRecording) statusSpan.textContent = 'وضعیت: لطفاً کد ملی معتبر وارد کنید';
+                }
+            }
+
+            // --- رویدادهای موتور صوت ---
+            recognition.onstart = function() {
+                isRecording = true;
+                userStoppedManually = false; // ریست فلگ
+                startBtn.disabled = true;
+                stopBtn.disabled = false;
+                downloadBtn.disabled = true;
+                finalTranscript = '';
+                outputDiv.textContent = '⏺ در حال گوش دادن... (صحبت کنید)';
+                statusSpan.textContent = '⏺ در حال ضبط...';
+                // قفل کردن فیلد کد ملی هنگام ضبط
+                nationalCodeInput.disabled = true; 
+            };
+
+            recognition.onerror = function(event) {
+                console.error('Speech error:', event.error);
+                if (event.error === 'not-allowed') {
+                    statusSpan.textContent = '❌ دسترسی به میکروفون رد شد. لطفاً از تنظیمات مرورگر اجازه دهید.';
+                } else if (event.error === 'no-speech') {
+                    statusSpan.textContent = '⚠ صدایی شنیده نشد.';
+                } else {
+                    statusSpan.textContent = `⚠ خطای سیستم: ${event.error}`;
+                }
+                resetUI();
+            };
+
+            recognition.onend = function() {
+                resetUI();
+
+                // اگر کاربر خودش دکمه توقف را نزده بود (مثلا آیفون خودش قطع کرده)
+                if (!userStoppedManually) {
+                    if (finalTranscript.trim().length > 0) {
+                        statusSpan.textContent = '⚠ ضبط توسط مرورگر قطع شد. برای دانلود روی "توقف" بزنید یا دوباره شروع کنید.';
+                        downloadBtn.disabled = false; // اجازه دانلود دستی بدهیم
+                    } else {
+                        statusSpan.textContent = '⚠ ضبط ناگهانی متوقف شد (سکوت طولانی یا خطا). دوباره تلاش کنید.';
+                    }
+                    return;
+                }
+
+                // اگر کاربر خودش به درستی دکمه توقف را زده بود
+                if (finalTranscript.trim().length > 0) {
+                    outputDiv.textContent = finalTranscript;
+                    statusSpan.textContent = '⏳ در حال آماده‌سازی و دانلود خودکار...';
+                    setTimeout(() => {
+                        performDownload();
+                        downloadBtn.disabled = false;
+                    }, 500);
+                } else {
+                    outputDiv.textContent = 'هیچ متنی تشخیص داده نشد.';
+                    statusSpan.textContent = '⏹ ضبط متوقف شد اما متنی یافت نشد.';
+                    downloadBtn.disabled = true;
+                }
+            };
+
+            recognition.onresult = function(event) {
+                let final = '';
+                for (let i = event.resultIndex; i < event.results.length; i++) {
+                    if (event.results[i].isFinal) {
+                        final += event.results[i][0].transcript + ' ';
+                    }
+                }
+                if (final.trim()) {
+                    finalTranscript += final;
+                    outputDiv.textContent = finalTranscript + '\n\n(⏺ هنوز در حال ضبط هستم...)';
+                }
+            };
+
+            // ریست کردن ظاهر دکمه‌ها
+            function resetUI() {
+                isRecording = false;
+                startBtn.disabled = false;
+                stopBtn.disabled = true;
+                nationalCodeInput.disabled = false;
+                updateStartButton();
+            }
+
+            // --- رویدادهای دکمه‌ها و فیلدها ---
+            startBtn.addEventListener('click', function() {
+                if (!recognition || isRecording) return;
+                const code = nationalCodeInput.value.trim();
+                if (!isNationalCodeValid(code)) {
+                    statusSpan.textContent = '⚠ لطفاً کد ملی صحیح وارد کنید.';
+                    return;
+                }
+                savedNationalCode = code;
+                try {
+                    recognition.start();
+                } catch (e) {
+                    console.warn(e);
+                    statusSpan.textContent = '⚠ خطا در شروع مجدد. لطفاً دکمه توقف و سپس شروع را بزنید.';
+                }
+            });
+
+            stopBtn.addEventListener('click', function() {
+                userStoppedManually = true; // مشخص میکنیم که کاربر خودش قطع کرده
+                if (recognition) {
+                    try { recognition.stop(); } catch (e) {}
+                }
+            });
+
+            downloadBtn.addEventListener('click', function() {
+                performDownload();
+            });
+
+            // جلوگیری از تایپ حروف و فقط قبول اعداد
+            nationalCodeInput.addEventListener('input', function(e) {
+                this.value = this.value.replace(/[^0-9]/g, '');
+                updateStartButton();
+            });
+
+            // مقداردهی اولیه
+            updateStartButton();
+            downloadBtn.disabled = true;
+
+        })();
+    </script>
+</body>
+</html>
